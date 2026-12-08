@@ -21,29 +21,62 @@ h1{text-align:center}
 .price{color:#087f5b;font-weight:bold;font-size:22px}
 footer{text-align:center;padding:25px;color:#777}
 [hidden]{display:none!important}
+.google-btn{
+background:white;
+color:#333;
+border:1px solid #dadce0;
+display:flex;
+align-items:center;
+justify-content:center;
+gap:12px;
+font-weight:bold;
+}
+.google-btn img{
+width:22px;
+height:22px;
+}
 </style>
 </head>
 <body>
+
 <header>🛒 BG Market</header>
+
 <main>
+
 <h1>Купувай и продавай лесно!</h1>
+
 <section id="auth">
 <h2>Вход и регистрация</h2>
+
 <input id="email" type="email" placeholder="Имейл">
 <input id="password" type="password" placeholder="Парола">
+
 <button onclick="login()">Вход</button>
 <button onclick="register()">Регистрация</button>
+
+<button class="google-btn" onclick="googleLogin()">
+<img src="https://www.gstatic.com/firebasejs/ui/2.0.0/images/auth/google.svg" alt="">
+Вход с Google
+</button>
+
 </section>
+
 <section id="account" hidden>
 <p id="profile"></p>
 <button onclick="logout()">Изход</button>
-<button onclick="document.getElementById('form').hidden=false">+ Добави обява</button>
+<button onclick="document.getElementById('form').hidden=false">
++ Добави обява
+</button>
 </section>
+
 <section id="form" hidden>
+
 <h2>Нова обява</h2>
+
 <input id="title" placeholder="Заглавие">
 <textarea id="description" placeholder="Описание и контакт"></textarea>
 <input id="price" type="number" min="0" step="0.01" placeholder="Цена в евро">
+
 <select id="category">
 <option>Електроника</option>
 <option>Автомобили</option>
@@ -52,61 +85,118 @@ footer{text-align:center;padding:25px;color:#777}
 <option>Работа</option>
 <option>Други</option>
 </select>
+
 <input id="city" placeholder="Град">
 <input id="image" type="url" placeholder="Линк към снимка">
+
 <button onclick="publish()">Публикувай обява</button>
+
 </section>
+
 <input id="search" placeholder="🔍 Какво търсиш?" oninput="render()">
+
 <h2>Последни обяви</h2>
+
 <div id="listings" class="grid"></div>
 <p id="status"></p>
+
 </main>
+
 <footer>© 2026 BG Market</footer>
+
 <script>
+
 const db = supabase.createClient(
 'https://rvmatnkymtkyzgfxkbuy.supabase.co',
 'sb_publishable_r3FbUfcrdWEX6DGVQcUpQw_fCf31kg7'
 );
+
 const el = id => document.getElementById(id);
 const val = id => el(id).value.trim();
+
 let user = null;
 let ads = [];
 
 async function register(){
+
 const {error} = await db.auth.signUp({
 email:val('email'),
 password:el('password').value,
-options:{emailRedirectTo:location.origin}
+options:{
+emailRedirectTo:location.origin
+}
 });
+
 alert(error ? error.message : 'Провери имейла си за потвърждение!');
+
 }
 
 async function login(){
+
 const {error} = await db.auth.signInWithPassword({
 email:val('email'),
 password:el('password').value
 });
+
 if(error) alert(error.message);
+
+}
+
+async function googleLogin(){
+
+const {error} = await db.auth.signInWithOAuth({
+provider:'google',
+options:{
+redirectTo:location.origin
+}
+});
+
+if(error) alert(error.message);
+
 }
 
 async function logout(){
-const {error}=await db.auth.signOut();
+
+const {error} = await db.auth.signOut();
+
 if(error) alert(error.message);
+
 }
 
 db.auth.onAuthStateChange((event,session)=>{
+
 user=session?.user || null;
+
 el('auth').hidden=!!user;
 el('account').hidden=!user;
-el('profile').textContent=user?.email || '';
+
+el('profile').textContent=user
+? '👤 Добре дошъл, ' + (user.user_metadata?.full_name || user.email || '')
+: '';
+
 if(!user) el('form').hidden=true;
+
 });
 
 async function publish(){
+
 if(!user) return alert('Влез в профила си!');
-if(!val('title') || !val('description') || !val('city') || !val('price') || !Number.isFinite(Number(val('price'))) || Number(val('price'))<0)
+
+if(
+!val('title') ||
+!val('description') ||
+!val('city') ||
+!val('price') ||
+!Number.isFinite(Number(val('price'))) ||
+Number(val('price'))<0
+){
+
 return alert('Попълни всички задължителни полета!');
+
+}
+
 const {error}=await db.from('listings').insert({
+
 user_id:user.id,
 title:val('title'),
 description:val('description'),
@@ -114,66 +204,119 @@ price:Number(val('price')),
 category:val('category'),
 city:val('city'),
 image_url:val('image') || null
+
 });
+
 if(error) return alert(error.message);
+
 alert('Обявата е публикувана!');
+
 el('form').hidden=true;
+
 load();
+
 }
 
 async function load(){
+
 const {data,error}=await db.from('listings')
-.select('*').order('created_at',{ascending:false});
+.select('*')
+.order('created_at',{ascending:false});
+
 if(error){
+
 el('status').textContent=error.message;
+
 return;
+
 }
+
 el('status').textContent='';
+
 ads=data || [];
+
 render();
+
 }
 
 function render(){
+
 const list=el('listings');
+
 list.replaceChildren();
+
 const q=val('search').toLowerCase();
+
 const filtered=ads.filter(a=>
-[a.title,a.description,a.city,a.category].join(' ').toLowerCase().includes(q)
+[a.title,a.description,a.city,a.category]
+.join(' ')
+.toLowerCase()
+.includes(q)
 );
+
 if(!filtered.length){
+
 list.textContent='Няма намерени обяви.';
+
 return;
+
 }
+
 for(const a of filtered){
+
 const card=document.createElement('article');
+
 card.className='card';
+
 if(a.image_url){
+
 try{
+
 const url=new URL(a.image_url);
+
 if(url.protocol==='https:'){
+
 const img=document.createElement('img');
+
 img.src=url.href;
 img.loading='lazy';
 img.alt=a.title;
+
 card.append(img);
+
 }
+
 }catch(e){}
+
 }
+
 for(const [tag,text,cls] of [
+
 ['h3',a.title,''],
 ['p',a.price+' €','price'],
 ['p',a.city+' • '+a.category,''],
 ['p',a.description,'']
+
 ]){
+
 const node=document.createElement(tag);
+
 node.textContent=text;
 node.className=cls;
+
 card.append(node);
+
 }
+
 list.append(card);
+
 }
+
 }
+
 load();
+
 </script>
+
 </body>
 </html>
