@@ -6,6 +6,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>BG Market</title>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+
 <style>
 *{box-sizing:border-box}
 body{margin:0;background:#f3f5f7;font-family:Arial,sans-serif;color:#17212b}
@@ -14,6 +15,7 @@ main{max-width:1000px;margin:auto;padding:16px}
 section{background:white;padding:20px;border-radius:14px;margin-bottom:18px}
 input,textarea,select{width:100%;padding:14px;margin:6px 0;border:1px solid #ddd;border-radius:8px;font-size:16px}
 button{background:#087f5b;color:white;border:0;border-radius:8px;padding:14px;margin:5px 0;width:100%;font-size:16px;cursor:pointer}
+button:disabled{opacity:.6;cursor:wait}
 h1{text-align:center}
 .grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
 .card{background:white;padding:12px;border-radius:12px;overflow-wrap:anywhere}
@@ -21,6 +23,7 @@ h1{text-align:center}
 .price{color:#087f5b;font-weight:bold;font-size:22px}
 footer{text-align:center;padding:25px;color:#777}
 [hidden]{display:none!important}
+
 .google-btn{
 background:white;
 color:#333;
@@ -31,12 +34,29 @@ justify-content:center;
 gap:12px;
 font-weight:bold;
 }
+
 .google-btn img{
 width:22px;
 height:22px;
 }
+
+.secondary{
+background:#edf5f1;
+color:#087f5b;
+}
+
+.message{
+text-align:center;
+font-size:14px;
+overflow-wrap:anywhere;
+}
+
+@media(max-width:480px){
+.grid{grid-template-columns:1fr}
+}
 </style>
 </head>
+
 <body>
 
 <header>🛒 BG Market</header>
@@ -46,27 +66,93 @@ height:22px;
 <h1>Купувай и продавай лесно!</h1>
 
 <section id="auth">
-<h2>Вход и регистрация</h2>
 
-<input id="email" type="email" placeholder="Имейл">
-<input id="password" type="password" placeholder="Парола">
+<div id="loginBox">
 
-<button onclick="login()">Вход</button>
-<button onclick="register()">Регистрация</button>
+<h2>Вход в профила</h2>
+
+<form id="loginForm">
+
+<input id="loginEmail" type="email"
+placeholder="Имейл адрес"
+autocomplete="email" required>
+
+<input id="loginPassword" type="password"
+placeholder="Парола"
+autocomplete="current-password" required>
+
+<button type="submit">Вход</button>
+
+</form>
+
+<button class="secondary" onclick="showRegister()">
+Създай нов профил
+</button>
+
+</div>
+
+<div id="registerBox" hidden>
+
+<h2>Създаване на профил</h2>
+
+<form id="registerForm">
+
+<input id="regName" type="text"
+placeholder="Име и фамилия"
+autocomplete="name" required>
+
+<input id="regEmail" type="email"
+placeholder="Имейл адрес"
+autocomplete="email" required>
+
+<input id="regPassword" type="password"
+placeholder="Парола (минимум 6 символа)"
+autocomplete="new-password"
+minlength="6" required>
+
+<input id="regConfirm" type="password"
+placeholder="Повтори паролата"
+autocomplete="new-password"
+minlength="6" required>
+
+<button id="registerButton" type="submit">
+Създай профил
+</button>
+
+</form>
+
+<button class="secondary" onclick="showLogin()">
+Вече имам профил
+</button>
+
+</div>
+
+<p id="authMessage" class="message" role="status"></p>
+
+<hr style="border:0;border-top:1px solid #eee;margin:20px 0">
 
 <button class="google-btn" onclick="googleLogin()">
+
 <img src="https://www.gstatic.com/firebasejs/ui/2.0.0/images/auth/google.svg" alt="">
-Вход с Google
+
+Продължи с Google
+
 </button>
 
 </section>
 
 <section id="account" hidden>
+
 <p id="profile"></p>
-<button onclick="logout()">Изход</button>
+
 <button onclick="document.getElementById('form').hidden=false">
 + Добави обява
 </button>
+
+<button class="secondary" onclick="logout()">
+Изход от профила
+</button>
+
 </section>
 
 <section id="form" hidden>
@@ -74,7 +160,9 @@ height:22px;
 <h2>Нова обява</h2>
 
 <input id="title" placeholder="Заглавие">
+
 <textarea id="description" placeholder="Описание и контакт"></textarea>
+
 <input id="price" type="number" min="0" step="0.01" placeholder="Цена в евро">
 
 <select id="category">
@@ -87,6 +175,7 @@ height:22px;
 </select>
 
 <input id="city" placeholder="Град">
+
 <input id="image" type="url" placeholder="Линк към снимка">
 
 <button onclick="publish()">Публикувай обява</button>
@@ -98,6 +187,7 @@ height:22px;
 <h2>Последни обяви</h2>
 
 <div id="listings" class="grid"></div>
+
 <p id="status"></p>
 
 </main>
@@ -117,49 +207,184 @@ const val = id => el(id).value.trim();
 let user = null;
 let ads = [];
 
-async function register(){
+function message(text,success=false){
 
-const {error} = await db.auth.signUp({
-email:val('email'),
-password:el('password').value,
+el('authMessage').textContent=text;
+
+el('authMessage').style.color=success
+? '#087f5b'
+: '#c62828';
+
+}
+
+function showRegister(){
+
+el('loginBox').hidden=true;
+el('registerBox').hidden=false;
+
+message('');
+
+}
+
+function showLogin(){
+
+el('loginBox').hidden=false;
+el('registerBox').hidden=true;
+
+message('');
+
+}
+
+el('registerForm').addEventListener('submit',async function(event){
+
+event.preventDefault();
+
+const name=val('regName');
+const email=val('regEmail');
+const password=el('regPassword').value;
+const confirm=el('regConfirm').value;
+
+if(!name || !email || !password || !confirm){
+
+return message('Попълни всички полета!');
+
+}
+
+if(password.length<6){
+
+return message('Паролата трябва да съдържа поне 6 символа!');
+
+}
+
+if(password!==confirm){
+
+return message('Паролите не съвпадат!');
+
+}
+
+el('registerButton').disabled=true;
+
+message('Създаване на профил...',true);
+
+try{
+
+const {data,error}=await db.auth.signUp({
+
+email:email,
+
+password:password,
+
 options:{
-emailRedirectTo:location.origin
+
+emailRedirectTo:location.origin,
+
+data:{
+full_name:name
 }
+
+}
+
 });
 
-alert(error ? error.message : 'Провери имейла си за потвърждение!');
+if(error){
+
+return message(error.message);
 
 }
 
-async function login(){
+el('registerForm').reset();
 
-const {error} = await db.auth.signInWithPassword({
-email:val('email'),
-password:el('password').value
+if(data.session){
+
+message('Успешна регистрация!',true);
+
+}else{
+
+showLogin();
+
+message('Провери имейла си за потвърждение на профила!',true);
+
+}
+
+}catch(error){
+
+message('Възникна грешка: '+error.message);
+
+}finally{
+
+el('registerButton').disabled=false;
+
+}
+
 });
 
-if(error) alert(error.message);
+el('loginForm').addEventListener('submit',async function(event){
+
+event.preventDefault();
+
+const email=val('loginEmail');
+const password=el('loginPassword').value;
+
+if(!email || !password){
+
+return message('Въведи имейл и парола!');
 
 }
+
+const {error}=await db.auth.signInWithPassword({
+
+email:email,
+password:password
+
+});
+
+if(error){
+
+if(error.message==='Invalid login credentials'){
+
+return message('Грешен имейл или парола!');
+
+}
+
+if(error.message==='Email not confirmed'){
+
+return message('Първо потвърди имейла си!');
+
+}
+
+return message(error.message);
+
+}
+
+message('');
+
+el('loginForm').reset();
+
+});
 
 async function googleLogin(){
 
-const {error} = await db.auth.signInWithOAuth({
+const {error}=await db.auth.signInWithOAuth({
+
 provider:'google',
+
 options:{
 redirectTo:location.origin
 }
+
 });
 
-if(error) alert(error.message);
+if(error) message(error.message);
 
 }
 
 async function logout(){
 
-const {error} = await db.auth.signOut();
+const {error}=await db.auth.signOut();
 
-if(error) alert(error.message);
+if(error) return alert(error.message);
+
+showLogin();
 
 }
 
@@ -171,7 +396,7 @@ el('auth').hidden=!!user;
 el('account').hidden=!user;
 
 el('profile').textContent=user
-? '👤 Добре дошъл, ' + (user.user_metadata?.full_name || user.email || '')
+? '👤 Добре дошъл, '+(user.user_metadata?.full_name || user.email || '')
 : '';
 
 if(!user) el('form').hidden=true;
@@ -180,7 +405,11 @@ if(!user) el('form').hidden=true;
 
 async function publish(){
 
-if(!user) return alert('Влез в профила си!');
+if(!user){
+
+return alert('Влез в профила си!');
+
+}
 
 if(
 !val('title') ||
@@ -209,9 +438,15 @@ image_url:val('image') || null
 
 if(error) return alert(error.message);
 
-alert('Обявата е публикувана!');
+alert('Обявата е публикувана успешно!');
 
 el('form').hidden=true;
+
+for(const id of ['title','description','price','city','image']){
+
+el(id).value='';
+
+}
 
 load();
 
